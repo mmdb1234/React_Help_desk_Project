@@ -1,0 +1,18 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# کپی package files
+COPY package*.json ./
+
+# نصب dependencies
+RUN npm install
+
+# کپی سورس کد
+COPY . .
+
+# اکسپوز پورت Vite
+EXPOSE 5173
+
+# اجرا در حالت development
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

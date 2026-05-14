@@ -1,0 +1,16 @@
+services:
+  frontend:
+    build: .
+    container_name: helpdesk_frontend
+    ports:
+      - "80:80"
+    # اتصال به شبکه بک‌اند (خارجی)
+    networks:
+      - backend_helpdesk_network
+    restart: unless-stopped
+
+# اتصال به شبکه بک‌اند که از قبل ایجاد شده
+networks:
+  backend_helpdesk_network:
+    external: true
+    name: backend_helpdesk_network
