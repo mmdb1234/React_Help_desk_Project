@@ -3,14 +3,18 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
-const PrivateRoute = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
+const PrivateRoute = ({ children, requireCategoryManager = false }) => {
+  const { isAuthenticated, loading, user } = useAuth();
   
   if (loading) {
     return <div>Loading...</div>; // 
   }
   
-  return isAuthenticated ? children : <Navigate to="/login" />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (requireCategoryManager && !user?.can_manage_categories) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
 };
 
 export default PrivateRoute;

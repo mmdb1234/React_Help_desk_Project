@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { login as loginService, logout as logoutService } from '../services/auth';
-import { getUser, clearTokens } from '../services/tokenService';
+import { getUser, setUser as storeUser, clearTokens } from '../services/tokenService';
+import api from '../services/api';
 import { isTokenChecked } from '../services/auth';
 
 const AuthContext = createContext();
@@ -13,25 +14,26 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    // بررسی وضعیت احراز هویت در شروع برنامه
-    const checkAuth = () => {
+    let active = true;
+    async function restoreSession() {
       const storedUser = getUser();
-      const tokenValid = isTokenChecked();
-      
-      if (storedUser && tokenValid) {
-        setUser(storedUser);
+      if (storedUser && isTokenChecked()) {
+        // Refresh permissions even for sessions saved before the last deployment.
+        const { data } = await api.get('/users/me/').catch(() => ({ data: storedUser }));
+        if (!active) return;
+        storeUser(data);
+        setUser(data);
         setIsAuthenticated(true);
       } else {
         clearTokens();
-        setUser(null);
-        setIsAuthenticated(false);
       }
       setLoading(false);
-    };
-    
-    checkAuth();
-    
-    // بررسی دوره‌ای توکن (هر 5 دقیقه)
+    }
+    restoreSession();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     const interval = setInterval(() => {
       if (isAuthenticated && !isTokenChecked()) {
         logoutService();

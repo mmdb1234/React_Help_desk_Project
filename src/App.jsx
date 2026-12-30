@@ -33,7 +33,7 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/createtiket" element={<PrivateRoute> <CreateTicket /> </PrivateRoute>} />
           <Route path="/dashboard" element={<PrivateRoute> <Dashboard /> </PrivateRoute>} />
-          <Route path="/categories" element={<PrivateRoute> <CategoryManager /> </PrivateRoute>} />
+          <Route path="/categories" element={<PrivateRoute requireCategoryManager><CategoryManager /></PrivateRoute>} />
           <Route path="/users" element={<PrivateRoute> <UserManager /> </PrivateRoute>} />
           <Route path="/tickets/:id" element={<PrivateRoute> <TicketDetail /> </PrivateRoute>} />
           <Route path="/" element={<Navigate to="/dashboard" />} />

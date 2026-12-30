@@ -43,13 +43,13 @@ const UserManager = () => {
                         setUsers([]);
                     }
                 } else {
-                    setErrors({ fetch: result.error || 'خطا در دریافت لیست موضوعات' });
-                    setCategories([]);
+                    setErrors({ fetch: result.error || 'خطا در دریافت لیست کاربران' });
+                    setUsers([]);
                 }
             } catch (error) {
                 console.error('Fetch error:', error);
                 setErrors({ fetch: 'خطا در ارتباط با سرور' });
-                setCategories([]);
+                setUsers([]);
             } finally {
                 setLoading(false);
             }

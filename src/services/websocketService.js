@@ -26,7 +26,7 @@ class WebSocketService {
     this.currentToken = token;
 
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsHost = import.meta.env.VITE_WS_URL || 'localhost:8000';
+    const wsHost = import.meta.env.VITE_WS_URL || window.location.host;
     const wsUrl = `${wsProtocol}//${wsHost}/ws/chat/${ticketId}/?token=${token}`;
     
     console.log('🟢 Connecting to WebSocket:', wsUrl.replace(token, 'TOKEN_HIDDEN'));

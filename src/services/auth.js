@@ -16,19 +16,13 @@ export const login = async (username, password) => {
     
     setTokens(access, refresh);
     
-    // dict user data
+    // دریافت اطلاعات کاربر با توکن جدید
     try {
-      const parts = access.split('.');
-      const payload = JSON.parse(atob(parts[1]));
-      const userId = payload.user_id;
-      
-      if (userId) {
-        const userResponse = await api.get(`/users/${userId}/`);
-        setUser(userResponse.data);
-        return { success: true, user: userResponse.data };
-      }
-    } catch (decodeError) {
-      console.error('Error decoding token:', decodeError);
+      const userResponse = await api.get('/users/me/');
+      setUser(userResponse.data);
+      return { success: true, user: userResponse.data };
+    } catch (userError) {
+      console.error('Error fetching user profile:', userError);
     }
     
     return { success: true, user: null };
@@ -36,7 +30,9 @@ export const login = async (username, password) => {
     console.error('Login error:', error);
     return { 
       success: false, 
-      error: error.response?.data?.detail || 'خطا در ورود به سیستم' 
+      error: error.response?.data?.detail
+        || error.response?.data?.non_field_errors?.[0]
+        || 'خطا در ورود به سیستم'
     };
   }
 };
@@ -52,19 +48,24 @@ export const register = async (userData) => {
     console.error('Register error:', error);
     
     if (error.response?.data) {
-      // make data Template
+      // تبدیل خطاهای DRF به پیام قابل نمایش
       const serverErrors = error.response.data;
       const formattedErrors = {};
       
-      
-      if (typeof serverErrors === 'object') {
+      if (typeof serverErrors === 'string') {
+        formattedErrors.general = serverErrors;
+      } else if (typeof serverErrors === 'object') {
         Object.keys(serverErrors).forEach(key => {
-          if (key === 'username') formattedErrors.username = serverErrors.username[0];
-          else if (key === 'email') formattedErrors.email = serverErrors.email[0];
-          else if (key === 'password') formattedErrors.password = serverErrors.password[0];
-          else if (key === 'phone') formattedErrors.phone = serverErrors.phone[0];
-          else if (key === 'non_field_errors') formattedErrors.general = serverErrors.non_field_errors[0];
-          else formattedErrors.general = 'خطا در ثبت‌نام';
+          const value = Array.isArray(serverErrors[key])
+            ? serverErrors[key][0]
+            : serverErrors[key];
+          if (['username', 'email', 'password', 'phone'].includes(key)) {
+            formattedErrors[key] = value;
+          } else {
+            formattedErrors.general = typeof value === 'string'
+              ? value
+              : 'خطا در ثبت‌نام';
+          }
         });
       }
       

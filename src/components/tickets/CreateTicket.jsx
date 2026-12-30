@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createTicket } from '../../services/ticketService';
 import { getCategories } from '../../services/categoryService';
+import CategoryDialog from '../category/CategoryDialog';
 import { useAuth } from '../../contexts/AuthContext';
 
 const CreateTicket = () => {
@@ -10,35 +11,26 @@ const CreateTicket = () => {
     const { user } = useAuth(); 
     const [loading, setLoading] = useState(false);
     const [categories, setCategories] = useState([]);
-    const [loadingCategories, setLoadingCategories] = useState(true); 
+    const [addingCategory, setAddingCategory] = useState(false);
+    const [loadingCategories, setLoadingCategories] = useState(true);
     const [formData, setFormData] = useState({
         title: "",
         description: "",
-        category: ""  
+        category: "",
+        priority: "medium"
     });
     const [errors, setErrors] = useState({});
 
     useEffect(() => {
-        fetchCategories();
+        let active = true;
+        getCategories().then(result => {
+            if (!active) return;
+            if (result.success) setCategories(result.data);
+            else setErrors(current => ({ ...current, general: result.error }));
+            setLoadingCategories(false);
+        });
+        return () => { active = false; };
     }, []);
-
-    const fetchCategories = async () => {
-        setLoadingCategories(true);
-        const result = await getCategories();
-        if (result.success) {
-            if (Array.isArray(result.data)) {
-                setCategories(result.data);
-            } else if (result.data && result.data.results && Array.isArray(result.data.results)) {
-                setCategories(result.data.results);
-            } else {
-                setCategories([]);
-            }
-        } else {
-            console.error('Error fetching categories:', result.error);
-            setErrors({ general: 'خطا در دریافت لیست موضوعات' });
-        }
-        setLoadingCategories(false);
-    };
 
     const validateForm = () => {
         const newErrors = {};
@@ -50,7 +42,11 @@ const CreateTicket = () => {
         }
         
         if (!formData.category) {
-            newErrors.category = 'باید موضوع تیکت انتخاب شود';
+            newErrors.category = 'دسته‌بندی تیکت را انتخاب کنید.';
+        }
+
+        if (!formData.priority) {
+            newErrors.priority = 'اولویت تیکت را انتخاب کنید.';
         }
         
         if (!formData.description.trim()) {
@@ -90,11 +86,8 @@ const CreateTicket = () => {
         const dataToSend = {
             title: formData.title,
             description: formData.description,
-            status: "open",
-            priority: "low",
-            category: parseInt(formData.category), 
-            user_id: user.id,
-            assigned_to: null
+            priority: formData.priority,
+            category: Number(formData.category)
         };
         
         const result = await createTicket(dataToSend);
@@ -178,26 +171,35 @@ const CreateTicket = () => {
                             <p className="mt-1 text-xs text-gray-500">حداقل 3 کاراکتر</p>
                         </div>
                         
-                        {/* موضوع (Category) - با داده‌های واقعی از API */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                موضوع <span className="text-red-500">*</span>
-                            </label>
+                            <div className="flex items-center justify-between mb-1 text-sm font-medium">
+                                <label htmlFor="ticket-category" className="text-gray-700">
+                                    دسته‌بندی <span className="text-red-500">*</span>
+                                </label>
+                                {user?.can_manage_categories && (
+                                    <button type="button" disabled={loadingCategories || loading}
+                                        onClick={() => setAddingCategory(true)}
+                                        className="py-1 text-indigo-700 hover:underline disabled:opacity-50">
+                                        + افزودن دسته‌بندی
+                                    </button>
+                                )}
+                            </div>
                             <div className="relative">
                                 <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
                                     <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" 
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
                                             d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l5 5a2 2 0 01.586 1.414V19a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
                                     </svg>
                                 </div>
                                 <select
+                                    id="ticket-category"
                                     name="category"
                                     value={formData.category}
                                     onChange={handleChange}
                                     disabled={loadingCategories}
                                     className={`w-full pr-10 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 transition-all
-                                        ${errors.category 
-                                            ? 'border-red-500 focus:ring-red-500' 
+                                        ${errors.category
+                                            ? 'border-red-500 focus:ring-red-500'
                                             : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}
                                         ${loadingCategories ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
                                 >
@@ -215,12 +217,39 @@ const CreateTicket = () => {
                                 <p className="mt-1 text-sm text-red-500">{errors.category}</p>
                             )}
                             {!loadingCategories && categories.length === 0 && (
-                                <p className="mt-1 text-sm text-yellow-500">
-                                    هیچ موضوعی یافت نشد. لطفا با مدیر سیستم تماس بگیرید.
+                                <p className="mt-1 text-sm text-amber-800">
+                                    {user?.can_manage_categories
+                                        ? 'برای ثبت تیکت، اولین دسته‌بندی را اضافه کنید.'
+                                        : 'هنوز دسته‌بندی‌ای ثبت نشده است. با مدیر سیستم تماس بگیرید.'}
                                 </p>
                             )}
                         </div>
-                        
+
+                        {/* اولویت تیکت */}
+                        <div>
+                            <label htmlFor="ticket-priority" className="block text-sm font-medium text-gray-700 mb-1">
+                                اولویت <span className="text-red-500">*</span>
+                            </label>
+                            <select
+                                id="ticket-priority"
+                                name="priority"
+                                value={formData.priority}
+                                onChange={handleChange}
+                                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 transition-all
+                                    ${errors.priority
+                                        ? 'border-red-500 focus:ring-red-500'
+                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'}`}
+                            >
+                                <option value="low">کم</option>
+                                <option value="medium">متوسط</option>
+                                <option value="high">بالا</option>
+                                <option value="urgent">فوری</option>
+                            </select>
+                            {errors.priority && (
+                                <p className="mt-1 text-sm text-red-500">{errors.priority}</p>
+                            )}
+                        </div>
+
                         {/* توضیحات */}
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -271,6 +300,14 @@ const CreateTicket = () => {
                     </form>
                 </div>
             </div>
+            {user?.can_manage_categories && addingCategory && (
+                <CategoryDialog onClose={() => setAddingCategory(false)} onSaved={category => {
+                    setCategories(current => [category, ...current]);
+                    setFormData(current => ({ ...current, category: String(category.id) }));
+                    setErrors(current => ({ ...current, category: '' }));
+                    setAddingCategory(false);
+                }} />
+            )}
         </div>
     );
 }

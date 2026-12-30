@@ -3,7 +3,7 @@ import axios from 'axios';
 import { getAccessToken, getRefreshToken, setTokens, clearTokens } from './tokenService';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api', // آدرس API شما
+  baseURL: '/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -36,7 +36,7 @@ api.interceptors.response.use(
           throw new Error('No refresh token');
         }
         
-        const response = await axios.post('http://localhost:8000/api/token/refresh/', {
+        const response = await axios.post('/api/token/refresh/', {
           refresh: refreshToken,
         });
         

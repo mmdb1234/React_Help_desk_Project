@@ -1,161 +1,47 @@
-// src/components/category/CategoryManager.jsx
-import React, { useState, useEffect } from 'react';
-import { 
-    getCategories, 
-    createCategory, 
-    updateCategory, 
-    deleteCategory 
-} from '../../services/categoryService';
-import { useAuth } from '../../contexts/AuthContext';
+import { useState, useEffect } from 'react';
+import { deleteCategory, getCategories } from '../../services/categoryService';
 import Navbar from '../common/Navbar';
+import CategoryDialog from './CategoryDialog';
 
 const CategoryManager = () => {
-    const { user } = useAuth();
-    const [categories, setCategories] = useState([]); 
-    const [loading, setLoading] = useState(false);
-    const [showModal, setShowModal] = useState(false);
-    const [editingCategory, setEditingCategory] = useState(null);
-    const [formData, setFormData] = useState({
-        name: '',
-        slug: ''
-    });
-    const [errors, setErrors] = useState({});
+    const [categories, setCategories] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [dialog, setDialog] = useState(null);
+    const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
 
-    const fetchCategories = async () => {
-        setLoading(true);
-        try {
-            const result = await getCategories();
-            console.log('API Response:', result); // Debug 
-            
-            if (result.success) {
-                if (Array.isArray(result.data)) {
-                    setCategories(result.data);
-                } else if (result.data && Array.isArray(result.data.results)) {
-                    setCategories(result.data.results);
-                } else if (result.data && typeof result.data === 'object') {
-                    console.warn('Data is not an array:', result.data);
-                    setCategories([]);
-                    setErrors({ fetch: 'فرمت داده دریافتی صحیح نیست' });
-                } else {
-                    setCategories([]);
-                }
-            } else {
-                setErrors({ fetch: result.error || 'خطا در دریافت لیست موضوعات' });
-                setCategories([]);
-            }
-        } catch (error) {
-            console.error('Fetch error:', error);
-            setErrors({ fetch: 'خطا در ارتباط با سرور' });
-            setCategories([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     useEffect(() => {
-        fetchCategories();
+        let active = true;
+        getCategories().then(result => {
+            if (!active) return;
+            if (result.success) setCategories(result.data);
+            else setError(result.error);
+            setLoading(false);
+        });
+        return () => { active = false; };
     }, []);
 
-    const filteredCategories = Array.isArray(categories) 
-        ? categories.filter(category =>
-            category && (
-                (category.name && category.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                (category.slug && category.slug.toLowerCase().includes(searchTerm.toLowerCase()))
-            )
-          )
-        : [];
-    
-    const generateSlug = (name) => {
-        return name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)/g, '')
-            + '-' + Math.random().toString(36).substring(2, 8);
-    };
+    const query = searchTerm.trim().toLowerCase();
+    const filteredCategories = categories.filter(category =>
+        category.name.toLowerCase().includes(query) || category.slug.toLowerCase().includes(query)
+    );
 
-    const handleNameChange = (e) => {
-        const name = e.target.value;
-        setFormData(prev => ({
-            ...prev,
-            name: name,
-            slug: generateSlug(name)
-        }));
-    };
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-        if (errors[name]) {
-            setErrors(prev => ({ ...prev, [name]: '' }));
-        }
-    };
-
-    const validateForm = () => {
-        const newErrors = {};
-        if (!formData.name.trim()) {
-            newErrors.name = 'نام موضوع الزامی است';
-        }
-        if (!formData.slug.trim()) {
-            newErrors.slug = 'اسلاگ الزامی است';
-        }
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (!validateForm()) return;
-
-        setLoading(true);
-        let result;
-        
-        if (editingCategory) {
-            result = await updateCategory(editingCategory.id, formData);
-        } else {
-            result = await createCategory(formData);
-        }
-
-        if (result.success) {
-            await fetchCategories();
-            closeModal();
-        } else {
-            setErrors({ submit: result.error });
-        }
-        setLoading(false);
+    const handleSaved = saved => {
+        setCategories(current => [saved, ...current.filter(item => item.id !== saved.id)]);
+        setSearchTerm('');
+        setError('');
+        setDialog(null);
     };
 
     const handleDelete = async (id, name) => {
-        if (window.confirm(`آیا از حذف موضوع "${name}" اطمینان دارید؟`)) {
-            const result = await deleteCategory(id);
-            if (result.success) {
-                await fetchCategories();
-            } else {
-                alert(result.error);
-            }
-        }
-    };
-
-    const openModal = (category = null) => {
-        if (category) {
-            setEditingCategory(category);
-            setFormData({
-                name: category.name,
-                slug: category.slug
-            });
+        if (!window.confirm(`دسته‌بندی «${name}» حذف شود؟ تیکت‌های آن بدون دسته‌بندی می‌مانند.`)) return;
+        const result = await deleteCategory(id);
+        if (result.success) {
+            setCategories(current => current.filter(item => item.id !== id));
+            setError('');
         } else {
-            setEditingCategory(null);
-            setFormData({ name: '', slug: '' });
+            setError(result.error);
         }
-        setShowModal(true);
-        setErrors({});
-    };
-
-    const closeModal = () => {
-        setShowModal(false);
-        setEditingCategory(null);
-        setFormData({ name: '', slug: '' });
-        setErrors({});
     };
 
     const getCategoryIcon = (index) => {
@@ -196,32 +82,32 @@ const CategoryManager = () => {
                                     </svg>
                                 </div>
                                 <div>
-                                    <h1 className="text-2xl font-bold text-gray-800">مدیریت موضوعات</h1>
-                                    <p className="text-gray-500 text-sm mt-1">مدیریت دسته‌بندی‌های تیکت‌ها</p>
+                                    <h1 className="text-2xl font-bold text-gray-800">مدیریت دسته‌بندی‌ها</h1>
+                                    <p className="text-gray-500 text-sm mt-1">این دسته‌بندی‌ها در فرم ثبت تیکت نمایش داده می‌شوند.</p>
                                 </div>
                             </div>
                             
                             <button
-                                onClick={() => openModal()}
+                                disabled={loading} onClick={() => setDialog({})}
                                 className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl flex items-center gap-2 shadow-lg transition-all transform hover:scale-105"
                             >
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
                                 </svg>
-                                <span>ایجاد موضوع جدید</span>
+                                <span>افزودن دسته‌بندی</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 {/* Error Messages */}
-                {errors.fetch && (
+                {error && (
                     <div className="mb-6 bg-red-50 border-r-4 border-red-500 p-4 rounded-lg animate-fade-in">
                         <div className="flex items-center gap-2">
                             <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <p className="text-red-700">{errors.fetch}</p>
+                            <p className="text-red-700">{error}</p>
                         </div>
                     </div>
                 )}
@@ -232,7 +118,7 @@ const CategoryManager = () => {
                         <div className="relative">
                             <input
                                 type="text"
-                                placeholder="جستجوی موضوع بر اساس نام یا اسلاگ..."
+                                placeholder="جست‌وجو در نام یا شناسهٔ دسته‌بندی…"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="w-full px-4 py-3 pr-12 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all"
@@ -275,7 +161,7 @@ const CategoryManager = () => {
                                                     </div>
                                                     <div className="flex gap-2">
                                                         <button
-                                                            onClick={() => openModal(category)}
+                                                            aria-label={`ویرایش ${category.name}`} onClick={() => setDialog({ category })}
                                                             className="p-2 bg-white/20 rounded-lg hover:bg-white/30 transition-all text-white"
                                                         >
                                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -283,7 +169,7 @@ const CategoryManager = () => {
                                                             </svg>
                                                         </button>
                                                         <button
-                                                            onClick={() => handleDelete(category.id, category.name)}
+                                                            aria-label={`حذف ${category.name}`} onClick={() => handleDelete(category.id, category.name)}
                                                             className="p-2 bg-red-500/20 rounded-lg hover:bg-red-500/30 transition-all text-white"
                                                         >
                                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -295,14 +181,14 @@ const CategoryManager = () => {
                                             </div>
                                             
                                             <div className="p-6">
-                                                <h3 className="text-lg font-bold text-gray-800 mb-2">
+                                                <h3 className="text-lg font-bold text-gray-800 mb-2 break-words">
                                                     {category.name}
                                                 </h3>
                                                 <div className="flex items-center gap-2 text-sm text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
                                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
                                                     </svg>
-                                                    <span className="font-mono">{category.slug}</span>
+                                                    <span className="font-mono break-all" dir="ltr">{category.slug}</span>
                                                 </div>
                                                 
                                                 <div className="mt-4 pt-4 border-t border-gray-100 flex justify-between items-center text-xs text-gray-400">
@@ -321,95 +207,20 @@ const CategoryManager = () => {
                                 <svg className="w-24 h-24 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                <p className="text-gray-500 text-lg">هیچ موضوعی یافت نشد</p>
+                                <p className="text-gray-500 text-lg">دسته‌بندی پیدا نشد</p>
                                 <button
-                                    onClick={() => openModal()}
+                                    disabled={loading} onClick={() => setDialog({})}
                                     className="mt-4 text-indigo-600 hover:text-indigo-700 font-medium"
                                 >
-                                    اولین موضوع را ایجاد کنید
+                                    افزودن دسته‌بندی
                                 </button>
                             </div>
                         )}
                     </>
                 )}
 
-                {/* Modal */}
-                {showModal && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 animate-fade-in">
-                        <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full transform transition-all">
-                            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 rounded-t-2xl">
-                                <h2 className="text-xl font-bold text-white">
-                                    {editingCategory ? 'ویرایش موضوع' : 'ایجاد موضوع جدید'}
-                                </h2>
-                            </div>
-                            
-                            <div className="p-6">
-                                {errors.submit && (
-                                    <div className="mb-4 bg-red-50 border-r-4 border-red-500 p-3 rounded">
-                                        <p className="text-red-700 text-sm">{errors.submit}</p>
-                                    </div>
-                                )}
-                                
-                                <form onSubmit={handleSubmit}>
-                                    <div className="mb-4">
-                                        <label className="block text-gray-700 text-sm font-bold mb-2">
-                                            نام موضوع *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="name"
-                                            value={formData.name}
-                                            onChange={handleNameChange}
-                                            className={`w-full px-4 py-2 border-2 rounded-xl focus:outline-none focus:border-indigo-500 transition-all
-                                                ${errors.name ? 'border-red-500' : 'border-gray-200'}`}
-                                            placeholder="مثال: مشکلات فنی"
-                                        />
-                                        {errors.name && (
-                                            <p className="text-red-500 text-xs mt-1">{errors.name}</p>
-                                        )}
-                                    </div>
-                                    
-                                    <div className="mb-6">
-                                        <label className="block text-gray-700 text-sm font-bold mb-2">
-                                            اسلاگ *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            name="slug"
-                                            value={formData.slug}
-                                            onChange={handleChange}
-                                            className={`w-full px-4 py-2 border-2 rounded-xl focus:outline-none focus:border-indigo-500 transition-all
-                                                ${errors.slug ? 'border-red-500' : 'border-gray-200'}`}
-                                            placeholder="technical-issues"
-                                        />
-                                        {errors.slug && (
-                                            <p className="text-red-500 text-xs mt-1">{errors.slug}</p>
-                                        )}
-                                        <p className="text-gray-400 text-xs mt-1">
-                                            اسلاگ به صورت خودکار از روی نام تولید می‌شود
-                                        </p>
-                                    </div>
-                                    
-                                    <div className="flex justify-end gap-3">
-                                        <button
-                                            type="button"
-                                            onClick={closeModal}
-                                            className="px-4 py-2 text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-all"
-                                        >
-                                            انصراف
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            disabled={loading}
-                                            className="px-6 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all disabled:opacity-50"
-                                        >
-                                            {loading ? 'در حال ذخیره...' : (editingCategory ? 'ویرایش' : 'ایجاد')}
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
+                {dialog && (
+                    <CategoryDialog category={dialog.category} onClose={() => setDialog(null)} onSaved={handleSaved} />
                 )}
             </div>
         </div>

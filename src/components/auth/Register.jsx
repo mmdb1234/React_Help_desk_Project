@@ -12,7 +12,6 @@ const Register = () => {
     password: '',
     confirmPassword: '',
     phone: '',
-    role: 'customer',
   });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);

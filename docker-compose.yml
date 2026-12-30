@@ -1,16 +1,22 @@
+name: helpdesk
+
+include:
+  - ../Django_Help_desk_Project/docker-compose.yml
+
 services:
   frontend:
     build: .
-    container_name: helpdesk_frontend
     ports:
-      - "80:80"
-    # اتصال به شبکه بک‌اند (خارجی)
-    networks:
-      - backend_helpdesk_network
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+      - "${HELPDESK_LAN_IP:-192.168.10.74}:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     restart: unless-stopped
-
-# اتصال به شبکه بک‌اند که از قبل ایجاد شده
-networks:
-  backend_helpdesk_network:
-    external: true
-    name: backend_helpdesk_network

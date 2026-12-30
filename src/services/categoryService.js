@@ -1,69 +1,40 @@
-// src/services/categoryService.js
 import api from './api';
 
-// gat All data with search
 export const getCategories = async () => {
     try {
-        const response = await api.get('/categories/');
-        
-        // بررسی ساختار داده برگشتی
-        if (response.data && Array.isArray(response.data)) {
-            return { success: true, data: response.data };
-        } else if (response.data && response.data.results && Array.isArray(response.data.results)) {
-            // برای API هایی که از pagination استفاده می‌کنند
-            return { success: true, data: response.data.results };
-        } else {
-            // اگر داده به فرمت دیگری بود، آرایه خالی برگردانید
-            console.warn('Unexpected data format:', response.data);
-            return { success: true, data: [] };
+        const categories = [];
+        let page = 1;
+        while (true) {
+            const { data } = await api.get('/categories/', { params: { page } });
+            if (Array.isArray(data)) return { success: true, data };
+            categories.push(...data.results);
+            if (!data.next) return { success: true, data: categories };
+            page += 1;
         }
-    } catch (error) {
-        console.error('Get categories error:', error);
-        return { 
-            success: false, 
-            error: error.response?.data?.message || error.message || 'خطا در دریافت لیست موضوعات' 
-        };
+    } catch {
+        return { success: false, error: 'دریافت دسته‌بندی‌ها ممکن نشد.' };
     }
 };
 
-// create
-export const createCategory = async (categoryData) => {
+export const saveCategory = async (id, fields) => {
     try {
-        const response = await api.post('/categories/', categoryData);
-        return { success: true, data: response.data };
+        const { data } = id
+            ? await api.patch(`/categories/${id}/`, fields)
+            : await api.post('/categories/', fields);
+        return { success: true, data };
     } catch (error) {
-        console.error('Create category error:', error);
-        return { 
-            success: false, 
-            error: error.response?.data?.message || 'خطا در ایجاد موضوع' 
-        };
+        const { status, data } = error.response || {};
+        const message = status === 403 ? 'فقط مدیر می‌تواند دسته‌بندی‌ها را تغییر دهد.'
+            : data?.name?.[0] || (data?.slug && 'شناسه نامعتبر یا تکراری است.') || 'ذخیره دسته‌بندی ممکن نشد.';
+        return { success: false, error: message };
     }
 };
 
-// update
-export const updateCategory = async (id, categoryData) => {
-    try {
-        const response = await api.put(`/categories/${id}/`, categoryData);
-        return { success: true, data: response.data };
-    } catch (error) {
-        console.error('Update category error:', error);
-        return { 
-            success: false, 
-            error: error.response?.data?.message || 'خطا در ویرایش موضوع' 
-        };
-    }
-};
-
-// delete
 export const deleteCategory = async (id) => {
     try {
         await api.delete(`/categories/${id}/`);
         return { success: true };
-    } catch (error) {
-        console.error('Delete category error:', error);
-        return { 
-            success: false, 
-            error: error.response?.data?.message || 'خطا در حذف موضوع' 
-        };
+    } catch {
+        return { success: false, error: 'حذف دسته‌بندی ممکن نشد.' };
     }
 };

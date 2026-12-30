@@ -11,6 +11,7 @@ const rolePersian = {
 
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const canManageUsers = user?.role === 'admin' || user?.role === 'support';
   const navigate = useNavigate();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -98,7 +99,7 @@ const Navbar = () => {
               </Link>
 
               {/* منوی مدیریت برای ادمین */}
-              {(user?.role === 'admin' || user?.role === 'support') && (
+              {user?.can_manage_categories && (
                 <>
                   <div className="w-px h-6 bg-white/30"></div>
                   <Link
@@ -112,10 +113,12 @@ const Navbar = () => {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" 
                           d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l5 5a2 2 0 01.586 1.414V19a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
                       </svg>
-                      <span>مدیریت موضوعات</span>
+                      <span>دسته‌بندی‌ها</span>
                     </div>
                   </Link>
-
+                </>
+              )}
+              {canManageUsers && (
                   <Link
                     to="/users"
                     className={`px-3 py-2 rounded-lg transition-all duration-200 text-white hover:bg-white/20 ${
@@ -130,7 +133,6 @@ const Navbar = () => {
                       <span>مدیریت کاربران</span>
                     </div>
                   </Link>
-                </>
               )}
             </div>
 
@@ -184,7 +186,7 @@ const Navbar = () => {
                 </div>
               </Link>
 
-              {(user?.role === 'admin' || user?.role === 'support') && (
+              {user?.can_manage_categories && (
                 <>
                   <Link
                     to="/categories"
@@ -195,10 +197,12 @@ const Navbar = () => {
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l5 5a2 2 0 01.586 1.414V19a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
                       </svg>
-                      <span>مدیریت موضوعات</span>
+                      <span>دسته‌بندی‌ها</span>
                     </div>
                   </Link>
-
+                </>
+              )}
+              {canManageUsers && (
                   <Link
                     to="/users"
                     onClick={() => setIsMobileMenuOpen(false)}
@@ -211,7 +215,6 @@ const Navbar = () => {
                       <span>مدیریت کاربران</span>
                     </div>
                   </Link>
-                </>
               )}
 
               <button
